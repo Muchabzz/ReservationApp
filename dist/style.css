@@ -2,3 +2,6 @@
 
 .calendar-switch{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;margin:23px 0 15px}.calendar-switch nav{flex-wrap:wrap;margin:0;min-width:0}.calendar-switch>button{white-space:nowrap}.calendar-switch nav button{max-width:100%}#cabinNames{display:grid;gap:10px}
 @media(max-width:500px){.calendar-switch{flex-wrap:wrap}}
+
+.update-banner{position:fixed;z-index:1;bottom:14px;right:14px;max-width:calc(100% - 28px);padding:10px 13px;border-radius:10px;background:#153c33;color:white;box-shadow:0 2px 12px #153c3350}
+.update-banner button{color:#153c33;margin-left:8px}

@@ -206,4 +206,34 @@ newCalendarForm.onsubmit=event=>{
   } else cabin=previous;
 };
 render();
-if(!window.AndroidBackup && 'serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(()=>{});
+if(window.AndroidBackup) $('androidDownload').hidden=true;
+if(!window.AndroidBackup && 'serviceWorker' in navigator) {
+  const workers=navigator.serviceWorker;
+  let reloading=false;
+  workers.addEventListener('controllerchange',()=>{
+    if(reloading) location.reload();
+  });
+  workers.register('./sw.js',{updateViaCache:'none'}).then(registration=>{
+    const showUpdate=()=>{
+      if(registration.waiting && workers.controller) $('updateBanner').hidden=false;
+    };
+    const check=()=>registration.update().catch(()=>{});
+    registration.addEventListener('updatefound',()=>{
+      registration.installing?.addEventListener('statechange',showUpdate);
+    });
+    $('applyUpdate').onclick=()=>{
+      if(document.querySelector('dialog[open]')) return;
+      if(registration.waiting) {
+        reloading=true;
+        registration.waiting.postMessage('activate-update');
+      } else {
+        location.reload();
+      }
+    };
+    showUpdate();
+    window.addEventListener('online',check);
+    document.addEventListener('visibilitychange',()=>{
+      if(document.visibilityState==='visible' && navigator.onLine) {showUpdate();check();}
+    });
+  }).catch(()=>{});
+}

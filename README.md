@@ -25,3 +25,9 @@ Dzień wyjazdu nie zajmuje noclegu. Kalendarze mają niezależną dostępność 
 Połącz repozytorium GitHub w **Workers & Pages → Create application → Pages → Connect to Git**. Wybierz gałąź produkcyjną `main`, ustaw **Framework preset** na **None**, pozostaw pole **Build command** puste i wpisz `dist` jako **Build output directory**. Kolejne zmiany wysłane do `main` uruchomią wdrożenie.
 
 Jeśli przenosisz aplikację na adres Cloudflare, wyeksportuj kopię danych z poprzedniego adresu i wczytaj ją w ustawieniach na nowym adresie. Przeglądarka przechowuje dane osobno dla każdego adresu.
+
+## Tryb offline i aktualizacje
+
+Wersja przeglądarkowa zapisuje pliki aplikacji przy pierwszym otwarciu online. Po ponownym otwarciu lub odzyskaniu połączenia sprawdza aktualizacje i pokazuje przycisk **Odśwież aplikację**, gdy nowsza wersja jest gotowa. Przy zmianie plików interfejsu zwiększ numer cache w `dist/sw.js`.
+
+Android otwiera lokalne pliki z APK. Przy otwarciu aplikacji i po odzyskaniu internetu sprawdza `dist/android-version.json` w publicznym repozytorium. Jeśli dostępne jest nowsze wydanie, proponuje pobranie instalatora. Przy wydaniu zaktualizuj wersję w manifeście Androida i w pliku JSON, a podpisany APK o nazwie `dwa-domki-WERSJA.apk` umieść w `dist/`. Zaktualizuj też link w ustawieniach wersji webowej oraz wpis w `dist/_headers`. Publikuj te zmiany razem na `main`.

@@ -1,6 +1,9 @@
-/dwa-domki-1.1.0.apk
+/dwa-domki-1.2.0.apk
   Content-Type: application/vnd.android.package-archive
-  Content-Disposition: attachment; filename="dwa-domki-1.1.0.apk"
+  Content-Disposition: attachment; filename="dwa-domki-1.2.0.apk"
 
 /sw.js
+  Cache-Control: no-cache
+
+/android-version.json
   Cache-Control: no-cache

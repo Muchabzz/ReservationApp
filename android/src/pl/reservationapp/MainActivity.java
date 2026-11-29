@@ -1,8 +1,12 @@
 package pl.reservationapp;
 
 import android.app.Activity;
+import android.app.AlertDialog;
+import android.content.ActivityNotFoundException;
 import android.content.Intent;
 import android.net.Uri;
+import android.net.ConnectivityManager;
+import android.net.Network;
 import android.os.Bundle;
 import android.webkit.JavascriptInterface;
 import android.webkit.WebChromeClient;
@@ -13,6 +17,7 @@ import android.webkit.WebViewClient;
 import android.widget.Toast;
 
 import org.json.JSONObject;
+import org.json.JSONException;
 
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
@@ -20,6 +25,9 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
+import java.net.URL;
+import javax.net.ssl.HttpsURLConnection;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.Map;
 
 public final class MainActivity extends Activity {
@@ -27,6 +35,8 @@ public final class MainActivity extends Activity {
     private static final String HOME = "https://" + HOST + "/index.html";
     private static final int EXPORT = 1;
     private static final int IMPORT = 2;
+    private static final String RELEASES =
+        "https://raw.githubusercontent.com/Muchabzz/ReservationApp/main/dist/";
     private static final int MAX_BACKUP_BYTES = 16 * 1024 * 1024;
     private static final Map<String, String> MIME = Map.of(
         "/index.html", "text/html", "/style.css", "text/css",
@@ -35,6 +45,15 @@ public final class MainActivity extends Activity {
     );
     private WebView web;
     private String pendingExport;
+    private boolean foreground;
+    private int offeredVersion;
+    private final AtomicBoolean checkingUpdate = new AtomicBoolean();
+    private final ConnectivityManager.NetworkCallback connectivity = new ConnectivityManager.NetworkCallback() {
+        @Override
+        public void onAvailable(Network network) {
+            checkForUpdate();
+        }
+    };
 
     @Override
     protected void onCreate(Bundle saved) {
@@ -71,6 +90,76 @@ public final class MainActivity extends Activity {
         });
         setContentView(web);
         web.loadUrl(HOME);
+    }
+
+    @Override
+    protected void onStart() {
+        super.onStart();
+        foreground = true;
+        getSystemService(ConnectivityManager.class).registerDefaultNetworkCallback(connectivity);
+        checkForUpdate();
+    }
+
+    @Override
+    protected void onStop() {
+        foreground = false;
+        getSystemService(ConnectivityManager.class).unregisterNetworkCallback(connectivity);
+        super.onStop();
+    }
+
+    private void checkForUpdate() {
+        if (!checkingUpdate.compareAndSet(false, true)) return;
+        new Thread(() -> {
+            HttpsURLConnection connection = null;
+            try {
+                connection = (HttpsURLConnection) new URL(RELEASES + "android-version.json").openConnection();
+                connection.setConnectTimeout(5000);
+                connection.setReadTimeout(5000);
+                connection.setUseCaches(false);
+                connection.setInstanceFollowRedirects(false);
+                if (connection.getResponseCode() != 200) return;
+                try (InputStream input = connection.getInputStream()) {
+                    byte[] payload = new byte[4097];
+                    int size = 0;
+                    while (size < payload.length) {
+                        int count = input.read(payload, size, payload.length - size);
+                        if (count == -1) break;
+                        size += count;
+                    }
+                    if (size == payload.length) return;
+                    JSONObject release = new JSONObject(new String(payload, 0, size, StandardCharsets.UTF_8));
+                    int versionCode = release.getInt("versionCode");
+                    String versionName = release.getString("versionName");
+                    long installedVersion = getPackageManager().getPackageInfo(getPackageName(), 0).getLongVersionCode();
+                    if (versionCode > installedVersion && versionName.matches("[0-9]+\\.[0-9]+\\.[0-9]+")) {
+                        runOnUiThread(() -> offerUpdate(versionCode, versionName));
+                    }
+                }
+            } catch (IOException | JSONException | android.content.pm.PackageManager.NameNotFoundException ignored) {
+                // Local reservations remain available when the release feed cannot be reached.
+            } finally {
+                if (connection != null) connection.disconnect();
+                checkingUpdate.set(false);
+            }
+        }, "check-for-update").start();
+    }
+
+    private void offerUpdate(int versionCode, String versionName) {
+        if (!foreground || isFinishing() || offeredVersion >= versionCode) return;
+        offeredVersion = versionCode;
+        new AlertDialog.Builder(this)
+            .setTitle("Dostępna aktualizacja")
+            .setMessage("Wersja " + versionName + " jest gotowa do pobrania.")
+            .setNegativeButton("Później", null)
+            .setPositiveButton("Pobierz APK", (dialog, which) -> {
+                Uri apk = Uri.parse(RELEASES + "dwa-domki-" + versionName + ".apk");
+                try {
+                    startActivity(new Intent(Intent.ACTION_VIEW, apk));
+                } catch (ActivityNotFoundException error) {
+                    message("Brak przeglądarki do pobrania aktualizacji.");
+                }
+            })
+            .show();
     }
 
     private final class BackupBridge {
